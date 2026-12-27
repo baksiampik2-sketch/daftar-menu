@@ -48,27 +48,19 @@
 
     .brand-block {
       display: flex;
-      gap: 14px;
-      align-items: flex-start;
+      gap: 16px;
+      align-items: center;
       flex: 1 1 480px;
     }
 
     .logo-slot {
-      width: 68px;
-      height: 68px;
-      border-radius: 16px;
-      border: 1px dashed var(--line);
-      background: var(--surface-alt);
+      width: 76px;
+      height: 76px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       overflow: hidden;
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-      text-align: center;
-      padding: 4px;
     }
 
     .logo-slot img {
@@ -86,7 +78,7 @@
       margin-bottom: 4px;
     }
 
-    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 
     .address { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
@@ -332,7 +324,10 @@
   <div class="wrap">
     <header>
       <div class="brand-block">
-        <div class="logo-slot" id="logoSlot">BAKSIAM</div>
+        <div class="logo-slot" id="logoSlot">
+          <img src="logo-baksiam.png" alt="Logo BAKSIAM" onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-block';" />
+          <span id="logoFallback" style="display:none; font-weight:800; font-size:14px; color:var(--terracotta);">BAKSIAM</span>
+        </div>
         <div>
           <div class="eyebrow">LITTLE SIAM PIK2</div>
           <h1>BAKSIAM | Bakso Babi &amp; Siamese Thai Dessert PIK2</h1>
@@ -345,7 +340,7 @@
       </div>
       <div class="header-actions">
         <button class="sync-btn" id="syncBtn" type="button" onclick="syncFromSheet(true)">Sync to Sheet</button>
-        <div class="pill-note" id="syncStatus">View Only</div>
+        <div class="pill-note" id="syncStatus">Memuat...</div>
       </div>
     </header>
 
@@ -372,77 +367,27 @@
       </div>
     </div>
 
-    <main class="grid" id="menuGrid"></main>
+    <main class="grid" id="menuGrid">
+      <div class="empty">Memuat daftar menu dari Google Sheet...</div>
+    </main>
   </div>
 
   <script>
-    const LOGO_URL = ""; // Isi URL logo crop BAKSIAM jika sudah siap
     const API_URL = "https://script.google.com/macros/s/AKfycbysuB867N77xiz07FjV0GXCjjhJNrJ_Sz7Y0r6DCwr1tKQUpW3CGTmrUvKm7VQtwOLl/exec";
-
     const JENIS_ORDER = ["New Menu", "Food Menu", "Menu Paket", "Drinks"];
 
-    const FALLBACK_ITEMS = [
-      {
-        jenis: "Food Menu",
-        name: "Pad Thai Udang Segar",
-        desc: "Mi beras pipih ditumis saus asam manis tamarind, kacang sangrai, tauge, dan jeruk nipis.",
-        price: 38000,
-        oldPrice: 45000,
-        photo: "https://images.unsplash.com/photo-1559314809-0d155014e29e?auto=format&fit=crop&w=800&q=80",
-        promo: true,
-        new: false,
-        spicy: "0"
-      },
-      {
-        jenis: "New Menu",
-        name: "Wonton Noodle Babi Panggang",
-        desc: "Mi telur kenyal dengan pangsit isi daging cincang gurih, sawi hijau, dan kuah kaldu bening.",
-        price: 35000,
-        oldPrice: "",
-        photo: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80",
-        promo: false,
-        new: true,
-        spicy: "1"
-      },
-      {
-        jenis: "Menu Paket",
-        name: "Paket Hemat Berdua + 2 Es Teh",
-        desc: "2 porsi menu utama pilihan + 2 minuman segar.",
-        price: 79000,
-        oldPrice: 92000,
-        photo: "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80",
-        promo: true,
-        new: false,
-        spicy: "2"
-      },
-      {
-        jenis: "Drinks",
-        name: "Es Teh Lemongrass",
-        desc: "Teh seduh dingin dengan aroma serai dan perasan jeruk nipis segar.",
-        price: 18000,
-        oldPrice: "",
-        photo: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80",
-        promo: false,
-        new: false,
-        spicy: "0"
-      }
-    ];
-
-    let menuItems = [...FALLBACK_ITEMS];
+    let menuItems = [];
     let activeFilter = "all";
     let activeSpicy = "all";
+    let isLoading = true;
+    let loadError = "";
 
-    const $logoSlot = document.getElementById("logoSlot");
     const $search = document.getElementById("searchInput");
     const $grid = document.getElementById("menuGrid");
     const $filterRow = document.getElementById("filterRow");
     const $spicyRow = document.getElementById("spicyRow");
     const $syncBtn = document.getElementById("syncBtn");
     const $syncStatus = document.getElementById("syncStatus");
-
-    if (LOGO_URL) {
-      $logoSlot.innerHTML = `<img src="${escapeHtml(LOGO_URL)}" alt="Logo BAKSIAM" />`;
-    }
 
     function formatRupiah(val) {
       if (val === "" || val == null) return "-";
@@ -511,6 +456,21 @@
     }
 
     function render() {
+      if (isLoading) {
+        $grid.innerHTML = `<div class="empty">Memuat daftar menu dari Google Sheet...</div>`;
+        return;
+      }
+
+      if (loadError) {
+        $grid.innerHTML = `<div class="empty">Gagal memuat data dari Google Sheet: ${escapeHtml(loadError)}</div>`;
+        return;
+      }
+
+      if (!menuItems.length) {
+        $grid.innerHTML = `<div class="empty">Belum ada data menu di Google Sheet.</div>`;
+        return;
+      }
+
       const q = $search.value.trim().toLowerCase();
       const filtered = menuItems.filter(item => {
         const jenis = normalizeJenis(item.jenis);
@@ -565,14 +525,12 @@
     }
 
     async function syncFromSheet(force = false) {
-      if (!API_URL) {
-        rebuildFilterTabs();
-        render();
-        return;
-      }
-
+      isLoading = true;
+      loadError = "";
       $syncBtn.disabled = true;
       $syncBtn.textContent = "Syncing...";
+      $syncStatus.textContent = "Memuat...";
+      render();
 
       try {
         const url = `${API_URL}${API_URL.includes("?") ? "&" : "?"}force=${force ? "1" : "0"}&_=${Date.now()}`;
@@ -583,15 +541,18 @@
           throw new Error((data && data.error) || "Format respons tidak valid");
         }
         menuItems = data.items;
-        rebuildFilterTabs();
-        render();
-        $syncStatus.textContent = "View Only • OK";
+        $syncStatus.textContent = `View Only • ${menuItems.length} menu`;
       } catch (err) {
         console.error(err);
-        $syncStatus.textContent = "View Only • Fallback";
+        menuItems = [];
+        loadError = err.message || "Koneksi gagal";
+        $syncStatus.textContent = "View Only • Error";
       } finally {
+        isLoading = false;
         $syncBtn.disabled = false;
         $syncBtn.textContent = "Sync to Sheet";
+        rebuildFilterTabs();
+        render();
       }
     }
 
@@ -606,10 +567,7 @@
 
     $search.addEventListener("input", render);
 
-    rebuildFilterTabs();
-    render();
     syncFromSheet(false);
   </script>
 </body>
 </html>
-```[cite: 1]
